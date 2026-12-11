@@ -1,0 +1,8 @@
+@tailwind base; @tailwind components; @tailwind utilities;
+body { font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; background: #F4F6F9; color: #14213D; }
+:focus-visible { outline: 2px solid #E8A33D; outline-offset: 2px; }
+.btn { @apply rounded-md px-4 py-2 text-sm font-semibold transition disabled:opacity-50; }
+.btn-primary { @apply bg-navy text-white hover:bg-steel; }
+.input { @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-steel; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media print { .no-print { display: none !important; } main { padding: 0 !important; } body { background: #fff; } }
