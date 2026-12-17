@@ -9,7 +9,7 @@ export default function ReceiptActions({ sale, items, when }) {
     d.setFontSize(11).text("Salvage Sale Receipt", 14, y); y += 10;
     d.setFontSize(10);
     [`Receipt No: ${sale.receipt_no}`, `Date & time: ${when}`, `Cashier: ${sale.cashier_name}`,
-     `Customer / Employee ID: ${sale.customer_id || "-"}`, `Customer name: ${sale.customer_name || "-"}`,
+     `Customer / Employee ID: ${sale.customer_id || "-"}`, `Customer name: ${sale.customer_name || "-"}`, `Telephone: ${sale.customer_phone || "-"}`,
      `Tender date: ${sale.tender_dates || "-"}`].forEach((l) => { d.text(l, 14, y); y += 6; });
     y += 4; d.setFont(undefined, "bold");
     d.text("Item No", 14, y); d.text("Description", 45, y); d.text("Qty", 135, y); d.text("Amount (Rs.)", 196, y, { align: "right" }); d.setFont(undefined, "normal"); y += 6;

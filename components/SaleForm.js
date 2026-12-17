@@ -8,7 +8,7 @@ export default function SaleForm({ category, items: first, dates }) {
   const [items, setItems] = useState(first);
   const post = (body) => fetch("/api/sales/hold", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
   const [date, setDate] = useState(""), [q, setQ] = useState(""), [cart, setCart] = useState([]);
-  const [cust, setCust] = useState({ id: "", name: "" }), [toast, setToast] = useState(null), [busy, setBusy] = useState(false);
+  const [cust, setCust] = useState({ id: "", name: "", phone: "" }), [toast, setToast] = useState(null), [busy, setBusy] = useState(false);
   const cartRef = useRef([]);
   // Every 8s: keep my holds alive and refresh what other cashiers have taken
   useEffect(() => {
@@ -37,7 +37,7 @@ export default function SaleForm({ category, items: first, dates }) {
   async function submit() {
     setBusy(true); setToast(null);
     const r = await fetch("/api/sales", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ category, customer_id: cust.id, customer_name: cust.name, items: cart.map((c) => ({ id: c.id, amount: c.amount })) }) });
+      body: JSON.stringify({ category, customer_id: cust.id, customer_name: cust.name, customer_phone: cust.phone, items: cart.map((c) => ({ id: c.id, amount: c.amount })) }) });
     const j = await r.json();
     if (r.ok) router.push(`/dashboard/receipt/${j.id}`); else { setToast({ ok: false, msg: j.error }); setBusy(false); }
   }
@@ -64,6 +64,7 @@ export default function SaleForm({ category, items: first, dates }) {
         <div className="grid gap-2 sm:grid-cols-2">
           <input className="input" placeholder={nm ? "Employee / customer ID (required)" : "Customer ID / NIC (optional)"} value={cust.id} onChange={(e) => setCust({ ...cust, id: e.target.value })} />
           <input className="input" placeholder={nm ? "Customer name (optional)" : "Customer name (required)"} value={cust.name} onChange={(e) => setCust({ ...cust, name: e.target.value })} />
+          <input className="input" placeholder="Telephone no (optional)" inputMode="tel" value={cust.phone} onChange={(e) => setCust({ ...cust, phone: e.target.value })} />
         </div>
         <div className="divide-y divide-slate-100 rounded-lg bg-white shadow-sm">
           {cart.length === 0 && <p className="p-4 text-sm text-slate-500">Pick items from the list to add them here.</p>}

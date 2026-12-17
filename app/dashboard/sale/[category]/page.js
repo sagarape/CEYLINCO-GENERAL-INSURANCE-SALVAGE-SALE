@@ -8,8 +8,8 @@ const TITLES = { motor: "Motor salvage sale", non_motor: "Non-motor salvage sale
 export default async function SalePage({ params }) {
   if (!TITLES[params.category]) notFound();
   const db = await getDb();
-  const { rows } = await db.execute({ sql: "SELECT id,item_no,description,quantity,est_value,tender_date FROM stock_items WHERE category=? AND status='available' ORDER BY tender_date, id", args: [params.category] });
-  const items = rows.map((r) => ({ id: Number(r.id), item_no: r.item_no, description: r.description, quantity: r.quantity, est_value: r.est_value, tender_date: r.tender_date }));
+  const { rows } = await db.execute({ sql: "SELECT id,item_no,sub_item_no,description,quantity,est_value,tender_date FROM stock_items WHERE category=? AND status='available' ORDER BY tender_date, id", args: [params.category] });
+  const items = rows.map((r) => ({ id: Number(r.id), item_no: r.sub_item_no ? `${r.item_no}/${r.sub_item_no}` : r.item_no, description: r.description, quantity: r.quantity, est_value: r.est_value, tender_date: r.tender_date }));
   const dates = [...new Set(items.map((i) => i.tender_date).filter(Boolean))];
   return (
     <div className="space-y-4">

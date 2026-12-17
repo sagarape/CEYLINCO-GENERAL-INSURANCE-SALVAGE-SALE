@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import DeleteReceipt from "@/components/DeleteReceipt";
 import ReceiptActions from "@/components/ReceiptActions";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export default async function Receipt({ params }) {
   const plain = { ...sale }, w = when(sale.created_at), money = (n) => Number(n).toLocaleString("en-LK", { minimumFractionDigits: 2 });
   return (
     <div className="space-y-4">
-      <ReceiptActions sale={plain} items={items} when={w} />
+      <div className="no-print flex flex-wrap gap-2"><ReceiptActions sale={plain} items={items} when={w} />{s.role === "admin" && <DeleteReceipt id={Number(sale.id)} no={sale.receipt_no} />}</div>
       <article className="max-w-2xl rounded-lg bg-white p-8 shadow-sm print:shadow-none">
         <header className="flex items-start justify-between border-b-4 border-ochre pb-4">
           <div><div className="text-xl font-bold text-navy">Ceylinco General Insurance</div><div className="text-sm text-slate-500">Salvage Sale Receipt</div></div>
@@ -24,6 +25,7 @@ export default async function Receipt({ params }) {
           <div><dt className="text-slate-500">Cashier</dt><dd>{sale.cashier_name}</dd></div>
           <div><dt className="text-slate-500">Customer / Employee ID</dt><dd>{sale.customer_id || "-"}</dd></div>
           <div><dt className="text-slate-500">Customer name</dt><dd>{sale.customer_name || "-"}</dd></div>
+          <div><dt className="text-slate-500">Telephone</dt><dd>{sale.customer_phone || "-"}</dd></div>
           <div><dt className="text-slate-500">Tender date</dt><dd>{sale.tender_dates || "-"}</dd></div>
         </dl>
         <table className="mt-5 w-full text-left text-sm">

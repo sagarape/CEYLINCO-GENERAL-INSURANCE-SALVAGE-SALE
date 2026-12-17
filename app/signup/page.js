@@ -13,8 +13,8 @@ export default function Signup() {
     if (r.ok) setDone(true); else { setErr((await r.json()).error); setBusy(false); }
   }
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-navy via-steel to-[#1f78b4] p-6">
-      <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl">
+    <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#071a45] via-[#12378a] to-[#0d7a73] p-6">
+      <div className="w-full max-w-sm rounded-3xl bg-white/95 p-7 shadow-2xl">
         {done ? (
           <div className="space-y-3"><h1 className="text-xl font-bold">Account created</h1>
             <p className="text-sm text-slate-600">An admin must approve your account before you can sign in. Ask the admin to approve it, then sign in.</p>

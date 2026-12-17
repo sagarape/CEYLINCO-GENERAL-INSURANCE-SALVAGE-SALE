@@ -2,58 +2,66 @@ import * as XLSX from "xlsx";
 import { NextResponse } from "next/server";
 import { getDb, log } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { mapHeadings, cell, num } from "@/lib/excel";
+import { mapHeadings, cell, num, normDate } from "@/lib/excel";
 
 export const runtime = "nodejs";
+const bad = (error) => NextResponse.json({ error }, { status: 400 });
 
 export async function POST(req) {
   const s = await getSession();
   if (s?.role !== "admin") return NextResponse.json({ error: "Only the admin can upload stock" }, { status: 403 });
+  const form = await req.formData(), file = form.get("file"), category = form.get("category");
+  if (!file || !["motor", "non_motor"].includes(category)) return bad("Choose a stock type and an Excel file");
 
-  const form = await req.formData();
-  const file = form.get("file"), category = form.get("category");
-  if (!file || !["motor", "non_motor"].includes(category))
-    return NextResponse.json({ error: "Choose a stock type and an Excel file" }, { status: 400 });
+  let wb;
+  try { wb = XLSX.read(Buffer.from(await file.arrayBuffer()), { type: "buffer", cellDates: true }); } catch { return bad("That file could not be read as Excel"); }
 
-  let grid;
-  try {
-    const wb = XLSX.read(Buffer.from(await file.arrayBuffer()), { type: "buffer", cellDates: true });
-    grid = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null, raw: true });
-  } catch { return NextResponse.json({ error: "That file could not be read as Excel" }, { status: 400 }); }
-
-  const hi = grid.findIndex((r) => r.some((c) => c !== null));
-  if (hi < 0) return NextResponse.json({ error: "The sheet is empty" }, { status: 400 });
-  const headings = grid[hi].map((h) => (h == null ? "" : String(h).trim()));
-  const map = mapHeadings(headings);
-  if (map.item_no === undefined)
-    return NextResponse.json({ error: `No Item No column found. Headings seen: ${headings.filter(Boolean).join(", ")}` }, { status: 400 });
+  // Find the heading row: check every sheet, and the first 30 rows of each (title rows are skipped)
+  // Score every row of every sheet by how many known headings it holds; the best one is the heading row
+  // (so a sheet that merely lists the column names one per row loses to the real data sheet).
+  let pick = null, best = 0;
+  for (const name of wb.SheetNames) {
+    const g = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: null, raw: true });
+    for (let i = 0; i < Math.min(g.length, 30); i++) {
+      const h = g[i].map((x) => (x == null ? "" : String(x).trim())), m = mapHeadings(h);
+      const hasKey = m.item_no !== undefined || m.lot_no !== undefined || m.vehicle_no !== undefined;
+      const score = Object.keys(m).length + h.filter(Boolean).length / 100;
+      if (hasKey && score > best) { best = score; pick = { name, g, hi: i, headings: h, map: m }; }
+    }
+  }
+  if (!pick) return bad(`No heading row with ITEM_NO (or LOT_NO / VEHICLE_NO) was found. Sheets checked: ${wb.SheetNames.join(", ")}`);
+  const { g, hi, headings, map } = pick;
 
   const db = await getDb();
-  const existing = new Set((await db.execute({ sql: "SELECT item_no FROM stock_items WHERE category=?", args: [category] })).rows.map((r) => String(r.item_no)));
+  const existing = new Set((await db.execute({ sql: "SELECT item_no, sub_item_no FROM stock_items WHERE category=?", args: [category] })).rows.map((r) => `${r.item_no}|${r.sub_item_no}`));
   const mapped = Object.fromEntries(Object.entries(map).map(([f, i]) => [f, headings[i]]));
+  const val = (row, f) => (map[f] === undefined ? null : cell(row[map[f]]));
+  const first = (row, ...fs) => { for (const f of fs) { const v = val(row, f); if (v !== null) return String(v); } return ""; };
 
   const items = []; let skipped = 0;
-  for (const row of grid.slice(hi + 1)) {
-    if (row.every((c) => c === null)) continue;
-    const itemNo = String(cell(row[map.item_no]) ?? "");
-    if (!itemNo || existing.has(itemNo)) { skipped++; continue; } // blank or already in stock
-    existing.add(itemNo);
+  for (const row of g.slice(hi + 1)) {
+    if (row.every((c) => cell(c) === null)) continue;
+    const itemNo = first(row, "item_no", "lot_no", "vehicle_no"), subNo = first(row, "sub_item_no");
+    const key = `${itemNo}|${subNo}`;
+    if (!itemNo || existing.has(key)) { skipped++; continue; } // no key at all, or already in stock
+    existing.add(key);
+    const tender = normDate(val(row, "tender_date"));
     const data = { __map: mapped };
     headings.forEach((h, i) => { if (h) data[h] = cell(row[i]); });
-    const g = (f) => (map[f] === undefined ? null : cell(row[map[f]]));
-    items.push([itemNo, g("item_type"), g("description"), num(g("quantity")), num(g("est_value")), g("tender_date"), JSON.stringify(data)]); // item type may be null
+    if (map.tender_date !== undefined) data[headings[map.tender_date]] = tender;
+    const vehicle = val(row, "vehicle_no");
+    const desc = val(row, "description") ?? (vehicle ? `Vehicle ${vehicle}` : null);
+    items.push([itemNo, subNo, val(row, "item_type"), desc, num(val(row, "quantity")) ?? 1, num(val(row, "est_value")) ?? num(val(row, "tec_value")), tender, JSON.stringify(data)]);
   }
 
-  const b = await db.execute({
-    sql: "INSERT INTO stock_batches (category, filename, headings, row_count, uploaded_by) VALUES (?,?,?,?,?)",
-    args: [category, file.name, JSON.stringify(headings.filter(Boolean)), items.length, s.username],
-  });
+  const b = await db.execute({ sql: "INSERT INTO stock_batches (category, filename, headings, row_count, uploaded_by) VALUES (?,?,?,?,?)",
+    args: [category, file.name, JSON.stringify(headings.filter(Boolean)), items.length, s.username] });
   const batchId = Number(b.lastInsertRowid);
   for (let i = 0; i < items.length; i += 200) {
     await db.batch(items.slice(i, i + 200).map((a) => ({
-      sql: `INSERT INTO stock_items (batch_id, category, item_no, item_type, description, quantity, est_value, tender_date, data)
-            VALUES (?,?,?,?,?,?,?,?,?)`, args: [batchId, category, ...a] })), "write");
+      sql: `INSERT INTO stock_items (batch_id, category, item_no, sub_item_no, item_type, description, quantity, est_value, tender_date, data)
+            VALUES (?,?,?,?,?,?,?,?,?,?)`, args: [batchId, category, ...a] })), "write");
   }
-  await log(s.username, "stock_upload", `${category}: ${items.length} added, ${skipped} skipped (${file.name})`);
-  return NextResponse.json({ inserted: items.length, skipped, headings: headings.filter(Boolean), mapped });
+  await log(s.username, "stock_upload", `${category}: ${items.length} added, ${skipped} skipped (${file.name}, sheet ${pick.name})`);
+  return NextResponse.json({ inserted: items.length, skipped, sheet: pick.name, headings: headings.filter(Boolean), mapped });
 }

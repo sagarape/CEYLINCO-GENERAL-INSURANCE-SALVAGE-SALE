@@ -3,12 +3,15 @@ import { getDb, log } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 
 const bad = (error, status = 400) => NextResponse.json({ error }, { status });
+const label = (r) => (r.sub_item_no ? `${r.item_no}/${r.sub_item_no}` : r.item_no);
 
 // Complete a sale: one receipt, many items. Everything happens in one transaction.
 export async function POST(req) {
   const s = await getSession(); if (!s) return bad("Please sign in", 401);
   const b = await req.json();
   const cat = b.category, custId = String(b.customer_id || "").trim(), custName = String(b.customer_name || "").trim();
+  const phone = String(b.customer_phone || "").trim();
+  if (phone && !/^[0-9+\-\s()]{7,20}$/.test(phone)) return bad("Enter a valid telephone number");
   if (!["motor", "non_motor"].includes(cat)) return bad("Invalid stock type");
   if (cat === "non_motor" && !custId) return bad("Enter the Employee / customer ID number");
   if (cat === "motor" && !custName) return bad("Enter the customer name");
@@ -24,7 +27,7 @@ export async function POST(req) {
   // Another cashier is holding an item -> cannot sell it
   const now = Date.now();
   const held = rows.find((r) => r.held_by && r.held_by !== s.username && Number(r.held_until) > now);
-  if (held) return bad(`Item ${held.item_no} is being handled by ${held.held_by}`, 409);
+  if (held) return bad(`Item ${label(held)} is being handled by ${held.held_by}`, 409);
 
   if (cat === "non_motor") {
     // Rule: the same ID number cannot buy the same Item No twice (different Item Nos are fine)
@@ -32,8 +35,8 @@ export async function POST(req) {
       const { rows: hit } = await db.execute({
         sql: `SELECT 1 FROM sale_items si JOIN sales s ON s.id=si.sale_id
               WHERE s.category='non_motor' AND s.customer_id=? AND si.item_no=? AND COALESCE(si.tender_date,'none')=? LIMIT 1`,
-        args: [custId, r.item_no, r.tender_date || "none"] });
-      if (hit.length) return bad(`ID ${custId} already bought item ${r.item_no} under this tender`);
+        args: [custId, label(r), r.tender_date || "none"] });
+      if (hit.length) return bad(`ID ${custId} already bought item ${label(r)} under this tender`);
     }
   }
   const byId = Object.fromEntries(lines.map((l) => [Number(l.id), Number(l.amount)]));
@@ -44,15 +47,15 @@ export async function POST(req) {
   const tx = await db.transaction("write");
   try {
     const r = await tx.execute({
-      sql: `INSERT INTO sales (receipt_no, category, tender_dates, customer_id, customer_name, cashier, cashier_name, total) VALUES ('TMP',?,?,?,?,?,?,?)`,
-      args: [cat, tenders, custId || null, custName || null, s.username, s.name, total] });
+      sql: `INSERT INTO sales (receipt_no, category, tender_dates, customer_id, customer_name, customer_phone, cashier, cashier_name, total) VALUES ('TMP',?,?,?,?,?,?,?,?)`,
+      args: [cat, tenders, custId || null, custName || null, phone || null, s.username, s.name, total] });
     const id = Number(r.lastInsertRowid), receipt = `RC-${ymd}-${String(id).padStart(5, "0")}`;
     await tx.execute({ sql: "UPDATE sales SET receipt_no=? WHERE id=?", args: [receipt, id] });
     for (const it of rows) {
       const u = await tx.execute({ sql: "UPDATE stock_items SET status='sold', held_by=NULL, held_until=NULL WHERE id=? AND status='available' AND (held_by IS NULL OR held_by=? OR held_until<?)", args: [it.id, s.username, now] });
       if (u.rowsAffected !== 1) throw new Error("gone");
       await tx.execute({ sql: "INSERT INTO sale_items (sale_id, item_id, item_no, description, quantity, amount, tender_date) VALUES (?,?,?,?,?,?,?)",
-        args: [id, it.id, it.item_no, it.description, it.quantity, byId[Number(it.id)], it.tender_date] });
+        args: [id, it.id, label(it), it.description, it.quantity, byId[Number(it.id)], it.tender_date] });
     }
     await tx.commit();
     await log(s.username, "sale", `${receipt} ${cat} total ${total}`);
