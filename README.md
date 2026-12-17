@@ -1,4 +1,4 @@
-# Ceylinco Salvage Sale Portal (Phase 1)
+# Ceylinco Salvage Sale Portal (V6)
 
 Next.js 14 + Tailwind + SQLite (libSQL) + SheetJS. **Phase 1 includes:** project structure, login with admin/cashier roles, stock upload with automatic heading detection, stock views (admin can edit/delete), activity log. **Phase 2 (next):** sales, Non-Motor tender rules, receipts (PDF), reports, charts.
 
