@@ -5,7 +5,7 @@ import { build, TYPES, SALES_TYPES } from "@/lib/reports";
 import ReportActions from "@/components/ReportActions";
 
 export const dynamic = "force-dynamic";
-const TAB = ["bg-sky-600", "bg-violet-600", "bg-emerald-600", "bg-pink-600", "bg-amber-600", "bg-teal-600"];
+const TAB = ["bg-sky-600", "bg-indigo-600", "bg-violet-600", "bg-emerald-600", "bg-pink-600", "bg-orange-600", "bg-amber-600", "bg-teal-600"];
 const rs = (n) => Number(n).toLocaleString("en-LK", { minimumFractionDigits: 2 });
 
 export default async function Reports({ searchParams }) {
@@ -13,8 +13,8 @@ export default async function Reports({ searchParams }) {
   const rep = await build(await getDb(), searchParams, admin ? null : s.username);
   const { type, r } = rep, isSales = SALES_TYPES.includes(type);
   const shown = rep.rows.map((row) => row.map((v, i) => (rep.moneyCols.includes(i) && v !== "" ? rs(v) : v ?? "")));
-  const sub = isSales ? `${admin ? "All cashiers" : "Your sales"} · ${r.from} to ${r.to}${r.category ? ` · ${r.category === "motor" ? "Motor" : "Non-motor"}` : ""}` : "Stock position as at today";
-  const qs = new URLSearchParams({ type, from: r.from, to: r.to, category: r.category, tender: searchParams.tender || "" }).toString();
+  const sub = type === "tenderprofit" ? "All tender dates (profit = sold amount minus base value)" : isSales ? `${admin ? "All cashiers" : "Your sales"} · ${r.from} to ${r.to}${r.category ? ` · ${r.category === "motor" ? "Motor" : "Non-motor"}` : ""}` : "Stock position as at today";
+  const qs = new URLSearchParams({ type, from: r.from, to: r.to, category: r.category, tender: searchParams.tender || "", cashier: searchParams.cashier || "" }).toString();
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Reports</h1>
@@ -27,9 +27,10 @@ export default async function Reports({ searchParams }) {
         {isSales && <>
           <label className="text-sm font-medium">From<input type="date" name="from" defaultValue={r.from} className="input mt-1" /></label>
           <label className="text-sm font-medium">To<input type="date" name="to" defaultValue={r.to} className="input mt-1" /></label></>}
+        {isSales && admin && <label className="text-sm font-medium">Cashier<select name="cashier" defaultValue={searchParams.cashier || ""} className="input mt-1"><option value="">All cashiers</option>{rep.cashiers.map((c) => <option key={c.username} value={c.username}>{c.name}</option>)}</select></label>}
         {type !== "category" && <label className="text-sm font-medium">Type<select name="category" defaultValue={r.category} className="input mt-1">
           <option value="">Motor + Non-motor</option><option value="motor">Motor</option><option value="non_motor">Non-motor</option></select></label>}
-        {type === "balance" && <label className="text-sm font-medium">Tender date<select name="tender" defaultValue={searchParams.tender || ""} className="input mt-1">
+        {(type === "balance" || type === "tenderprofit") && <label className="text-sm font-medium">Tender date<select name="tender" defaultValue={searchParams.tender || ""} className="input mt-1">
           <option value="">All tender dates</option>{rep.tenders.map((t) => <option key={t}>{t}</option>)}</select></label>}
         <button className="btn btn-primary">Show report</button>
       </form>

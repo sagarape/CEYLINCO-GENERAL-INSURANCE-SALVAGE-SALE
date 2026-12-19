@@ -29,7 +29,7 @@ export default function Sidebar({ user, links }) {
               {l.badge ? <span className="ml-auto rounded-full bg-amber-400 px-2 text-xs font-bold text-navy">{l.badge}</span> : null}
             </Link>))}
         </nav>
-        <div className="px-4 pb-5"><LogoutButton /><div className="mt-3 text-center text-[11px] text-sky-200/70">Version 5</div></div>
+        <div className="px-4 pb-5"><LogoutButton /><div className="mt-3 text-center text-[11px] text-sky-200/70">Version 8</div></div>
       </div>
     </aside>
   );

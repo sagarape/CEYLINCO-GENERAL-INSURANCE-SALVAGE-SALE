@@ -16,8 +16,9 @@ export default async function DashboardLayout({ children }) {
     L("/dashboard/sale/motor", "Sell motor", "🛒", "bg-emerald-100 text-emerald-700"),
     L("/dashboard/sale/non_motor", "Sell non-motor", "🏷️", "bg-teal-100 text-teal-700"),
     L("/dashboard/receipts", "Receipts", "🧾", "bg-amber-100 text-amber-700"),
+    L("/dashboard/analysis", "Analysis", "📉", "bg-cyan-100 text-cyan-700"),
     L("/dashboard/reports", "Reports", "📈", "bg-pink-100 text-pink-700"),
-    ...(admin ? [L("/dashboard/upload", "Upload stock", "⬆️", "bg-orange-100 text-orange-700"), L("/dashboard/users", "Users", "👥", "bg-indigo-100 text-indigo-700", pending || null)] : []),
+    ...(admin ? [L("/dashboard/upload", "Upload stock", "⬆️", "bg-orange-100 text-orange-700"), L("/dashboard/employees", "Employees", "🧑‍💼", "bg-lime-100 text-lime-700"), L("/dashboard/users", "Users", "👥", "bg-indigo-100 text-indigo-700", pending || null), L("/dashboard/settings", "Settings", "⚙️", "bg-slate-200 text-slate-700")] : []),
   ];
   return (
     <div className="min-h-screen md:flex">

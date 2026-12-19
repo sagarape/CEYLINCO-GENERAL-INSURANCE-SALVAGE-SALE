@@ -26,6 +26,10 @@ export default async function Receipt({ params }) {
           <div><dt className="text-slate-500">Customer / Employee ID</dt><dd>{sale.customer_id || "-"}</dd></div>
           <div><dt className="text-slate-500">Customer name</dt><dd>{sale.customer_name || "-"}</dd></div>
           <div><dt className="text-slate-500">Telephone</dt><dd>{sale.customer_phone || "-"}</dd></div>
+          {sale.emp_dept && <><div><dt className="text-slate-500">Department</dt><dd>{sale.emp_dept}</dd></div>
+          <div><dt className="text-slate-500">Designation</dt><dd>{sale.emp_designation || "-"}</dd></div>
+          <div><dt className="text-slate-500">EMP No / EPF No</dt><dd>{sale.emp_no || "-"} / {sale.emp_epf || "-"}</dd></div>
+          <div><dt className="text-slate-500">Employment</dt><dd>{sale.emp_type || "-"}</dd></div></>}
           <div><dt className="text-slate-500">Tender date</dt><dd>{sale.tender_dates || "-"}</dd></div>
         </dl>
         <table className="mt-5 w-full text-left text-sm">

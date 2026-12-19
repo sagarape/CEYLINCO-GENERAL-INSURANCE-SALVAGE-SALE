@@ -13,6 +13,9 @@ export async function POST(req) {
       await db.execute({ sql: "UPDATE stock_items SET held_by=NULL, held_until=NULL WHERE id=? AND held_by=?", args: [id, s.username] });
       continue;
     }
+    const it = (await db.execute({ sql: "SELECT category, quantity FROM stock_items WHERE id=?", args: [id] })).rows[0];
+    if (!it) { failed.push(id); continue; }
+    if (it.category === "non_motor" && Number(it.quantity) > 1) continue; // several units left: no lock needed
     // atomic: only succeeds if free, expired, or already ours
     const r = await db.execute({
       sql: `UPDATE stock_items SET held_by=?, held_until=? WHERE id=? AND status='available'

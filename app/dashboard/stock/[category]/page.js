@@ -17,6 +17,7 @@ export default async function StockPage({ params, searchParams }) {
   const headings = [];
   const items = rows.map((r) => {
     const data = JSON.parse(r.data);
+    if (data.__map?.quantity) data[data.__map.quantity] = r.quantity; // live balance, not the uploaded number
     for (const k of Object.keys(data)) if (k !== "__map" && !headings.includes(k)) headings.push(k);
     return { id: Number(r.id), status: r.status, item_no: r.item_no, item_type: r.item_type, description: r.description,
       quantity: r.quantity, est_value: r.est_value, tender_date: r.tender_date, data };

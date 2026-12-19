@@ -11,4 +11,4 @@ export async function middleware(req) {
     return NextResponse.redirect(new URL("/login", req.url));
   }
 }
-export const config = { matcher: ["/dashboard/:path*", "/api/stock/:path*", "/api/sales/:path*", "/api/users/:path*", "/api/reports/:path*", "/api/receipts/:path*"] };
+export const config = { matcher: ["/dashboard/:path*", "/api/stock/:path*", "/api/sales/:path*", "/api/users/:path*", "/api/reports/:path*", "/api/receipts/:path*", "/api/employees/:path*", "/api/settings/:path*"] };

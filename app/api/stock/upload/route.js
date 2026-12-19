@@ -41,7 +41,7 @@ export async function POST(req) {
   const items = []; let skipped = 0;
   for (const row of g.slice(hi + 1)) {
     if (row.every((c) => cell(c) === null)) continue;
-    const itemNo = first(row, "item_no", "lot_no", "vehicle_no"), subNo = first(row, "sub_item_no");
+    const itemNo = first(row, "item_no", "lot_no", "vehicle_no"), subNo = category === "non_motor" ? "" : first(row, "sub_item_no"); // non-motor has no sub items: it has QTY instead
     const key = `${itemNo}|${subNo}`;
     if (!itemNo || existing.has(key)) { skipped++; continue; } // no key at all, or already in stock
     existing.add(key);
@@ -51,7 +51,7 @@ export async function POST(req) {
     if (map.tender_date !== undefined) data[headings[map.tender_date]] = tender;
     const vehicle = val(row, "vehicle_no");
     const desc = val(row, "description") ?? (vehicle ? `Vehicle ${vehicle}` : null);
-    items.push([itemNo, subNo, val(row, "item_type"), desc, num(val(row, "quantity")) ?? 1, num(val(row, "est_value")) ?? num(val(row, "tec_value")), tender, JSON.stringify(data)]);
+    items.push([itemNo, subNo, val(row, "item_type"), desc, Math.max(0, num(val(row, "quantity")) ?? 1), num(val(row, "est_value")) ?? num(val(row, "tec_value")), tender, num(val(row, "tec_value")), JSON.stringify(data), category === "non_motor" && (num(val(row, "quantity")) ?? 1) <= 0 ? "sold" : "available"]);
   }
 
   const b = await db.execute({ sql: "INSERT INTO stock_batches (category, filename, headings, row_count, uploaded_by) VALUES (?,?,?,?,?)",
@@ -59,8 +59,8 @@ export async function POST(req) {
   const batchId = Number(b.lastInsertRowid);
   for (let i = 0; i < items.length; i += 200) {
     await db.batch(items.slice(i, i + 200).map((a) => ({
-      sql: `INSERT INTO stock_items (batch_id, category, item_no, sub_item_no, item_type, description, quantity, est_value, tender_date, data)
-            VALUES (?,?,?,?,?,?,?,?,?,?)`, args: [batchId, category, ...a] })), "write");
+      sql: `INSERT INTO stock_items (batch_id, category, item_no, sub_item_no, item_type, description, quantity, est_value, tender_date, tec_value, data, status)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, args: [batchId, category, ...a] })), "write");
   }
   await log(s.username, "stock_upload", `${category}: ${items.length} added, ${skipped} skipped (${file.name}, sheet ${pick.name})`);
   return NextResponse.json({ inserted: items.length, skipped, sheet: pick.name, headings: headings.filter(Boolean), mapped });
